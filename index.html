@@ -194,95 +194,123 @@
 
         // TUS FUNCIONES ORIGINALES
         function addItem() {
-            let val = document.getElementById('itemInput').value.trim().toLowerCase();
-            if (!val) return;
+            try {
+                let val = document.getElementById('itemInput').value.trim().toLowerCase();
+                if (!val) return;
 
-            let storeName = "GENERAL", person = "", productName = val;
+                let storeName = "GENERAL", person = "", productName = val;
 
-            if (val.includes(" para ")) {
-                let parts = val.split(" para ");
-                person = parts[1].trim();
-                productName = parts[0].trim();
+                if (val.includes(" para ")) {
+                    let parts = val.split(" para ");
+                    person = parts[1].trim();
+                    productName = parts[0].trim();
+                }
+
+                const storeMatch = productName.match(/(?: de | en )(.+)/);
+                if (storeMatch) {
+                    storeName = storeMatch[1].trim().toUpperCase();
+                    productName = productName.split(storeMatch[0])[0].trim();
+                }
+
+                let finalTitle = person ? `${storeName} (${person.toUpperCase()})` : storeName.toUpperCase();
+                productName = productName.charAt(0).toUpperCase() + productName.slice(1);
+
+                // Asegurar que sections es array
+                if (!Array.isArray(sections)) sections = [];
+
+                let section = sections.find(s => s && s.title === finalTitle);
+                if (!section) {
+                    section = { title: finalTitle, items: [] };
+                    sections.push(section);
+                }
+
+                if (!Array.isArray(section.items)) section.items = [];
+                section.items.push({ name: productName, checked: false });
+
+                document.getElementById('itemInput').value = '';
+                save();
+            } catch (err) {
+                console.error("Error en addItem:", err);
             }
-
-            const storeMatch = productName.match(/(?: de | en )(.+)/);
-            if (storeMatch) {
-                storeName = storeMatch[1].trim().toUpperCase();
-                productName = productName.split(storeMatch[0])[0].trim();
-            }
-
-            let finalTitle = person ? `${storeName} (${person.toUpperCase()})` : storeName.toUpperCase();
-            productName = productName.charAt(0).toUpperCase() + productName.slice(1);
-
-            let section = sections.find(s => s.title === finalTitle);
-            if (!section) {
-                section = { title: finalTitle, items: [] };
-                sections.push(section);
-            }
-
-            section.items.push({ name: productName, checked: false });
-            document.getElementById('itemInput').value = '';
-            save();
         }
 
         function render() {
-            const container = document.getElementById('listContainer');
-            if (!container) return;
-            container.innerHTML = '';
-            sections.forEach((sec, sIdx) => {
-                if (!sec.items || sec.items.length === 0) return;
-                const divSec = document.createElement('div');
-                divSec.className = 'store-section';
-                divSec.innerHTML = `<div class="store-title">${sec.title}</div>`;
-                sec.items.forEach((item, iIdx) => {
-                    const divItem = document.createElement('div');
-                    divItem.className = 'item';
-                    divItem.innerHTML = `
-                    <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggle(${sIdx}, ${iIdx})">
-                    <span style="${item.checked ? 'text-decoration:line-through;color:#ccc' : ''}">${item.name}</span>
-                    <div class="del" onclick="remove(${sIdx}, ${iIdx})">✕</div>
-                `;
-                    divSec.appendChild(divItem);
+            try {
+                const container = document.getElementById('listContainer');
+                if (!container) return;
+                container.innerHTML = '';
+
+                if (!Array.isArray(sections)) return;
+
+                sections.forEach((sec, sIdx) => {
+                    if (!sec || !sec.items || sec.items.length === 0) return;
+                    const divSec = document.createElement('div');
+                    divSec.className = 'store-section';
+                    divSec.innerHTML = `<div class="store-title">${sec.title}</div>`;
+                    sec.items.forEach((item, iIdx) => {
+                        if (!item) return;
+                        const divItem = document.createElement('div');
+                        divItem.className = 'item';
+                        divItem.innerHTML = `
+                        <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggle(${sIdx}, ${iIdx})">
+                        <span style="${item.checked ? 'text-decoration:line-through;color:#ccc' : ''}">${item.name}</span>
+                        <div class="del" onclick="remove(${sIdx}, ${iIdx})">✕</div>
+                    `;
+                        divSec.appendChild(divItem);
+                    });
+                    container.appendChild(divSec);
                 });
-                container.appendChild(divSec);
-            });
+            } catch (err) {
+                console.error("Error en render:", err);
+            }
         }
 
         function toggle(sIdx, iIdx) {
-            if (sections[sIdx] && sections[sIdx].items[iIdx]) {
-                sections[sIdx].items[iIdx].checked = !sections[sIdx].items[iIdx].checked;
-                save();
-            }
+            try {
+                if (sections[sIdx] && sections[sIdx].items && sections[sIdx].items[iIdx]) {
+                    sections[sIdx].items[iIdx].checked = !sections[sIdx].items[iIdx].checked;
+                    save();
+                }
+            } catch (err) { console.error(err); }
         }
 
         function remove(sIdx, iIdx) {
-            if (sections[sIdx] && sections[sIdx].items) {
-                sections[sIdx].items.splice(iIdx, 1);
-                if (sections[sIdx].items.length === 0) sections.splice(sIdx, 1);
-                save();
-            }
+            try {
+                if (sections[sIdx] && sections[sIdx].items) {
+                    sections[sIdx].items.splice(iIdx, 1);
+                    if (sections[sIdx].items.length === 0) sections.splice(sIdx, 1);
+                    save();
+                }
+            } catch (err) { console.error(err); }
         }
 
         function clearChecked() {
-            sections.forEach(sec => {
-                if (sec.items) {
-                    sec.items = sec.items.filter(i => !i.checked);
-                }
-            });
-            sections = sections.filter(sec => sec.items && sec.items.length > 0);
-            save();
+            try {
+                sections.forEach(sec => {
+                    if (sec && sec.items) {
+                        sec.items = sec.items.filter(i => !i.checked);
+                    }
+                });
+                sections = sections.filter(sec => sec && sec.items && sec.items.length > 0);
+                save();
+            } catch (err) { console.error(err); }
         }
 
         function shareWhatsApp() {
-            let text = "*LISTA COMPRA* 🛒\n\n";
-            sections.forEach(sec => {
-                text += `*${sec.title}*\n`;
-                if (sec.items) {
-                    sec.items.forEach(i => text += `${i.checked ? '✅' : '☐'} ${i.name}\n`);
-                }
-                text += "\n";
-            });
-            window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text));
+            try {
+                let text = "*LISTA COMPRA* 🛒\n\n";
+                sections.forEach(sec => {
+                    if (!sec) return;
+                    text += `*${sec.title}*\n`;
+                    if (sec.items) {
+                        sec.items.forEach(i => {
+                            if (i) text += `${i.checked ? '✅' : '☐'} ${i.name}\n`;
+                        });
+                    }
+                    text += "\n";
+                });
+                window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text));
+            } catch (err) { console.error(err); }
         }
 
         // Asignar al objeto window para que sean accesibles desde el HTML
@@ -295,24 +323,43 @@
         // RECONOCIMIENTO DE VOZ
         const voiceBtn = document.getElementById('voiceBtn');
         voiceBtn.onclick = () => {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                alert("Tu navegador no soporta reconocimiento de voz.");
-                return;
-            }
-            const rec = new SpeechRecognition();
-            rec.lang = 'es-ES';
-            rec.continuous = false;
-            rec.interimResults = false;
+            try {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!SpeechRecognition) {
+                    alert("Tu navegador no soporta reconocimiento de voz.");
+                    return;
+                }
+                const rec = new SpeechRecognition();
+                rec.lang = 'es-ES';
+                rec.continuous = false;
+                rec.interimResults = false;
 
-            rec.onstart = () => { voiceBtn.classList.add('listening'); voiceBtn.innerText = "🔴 ESCUCHANDO..."; };
-            rec.onend = () => { voiceBtn.classList.remove('listening'); voiceBtn.innerText = "🎤 DICTAR"; };
-            rec.onresult = (e) => {
-                document.getElementById('itemInput').value = e.results[0][0].transcript;
-                addItem();
-            };
-            rec.onspeechend = () => rec.stop();
-            rec.start();
+                const stopRec = () => {
+                    voiceBtn.classList.remove('listening');
+                    voiceBtn.innerText = "🎤 DICTAR";
+                };
+
+                rec.onstart = () => {
+                    voiceBtn.classList.add('listening');
+                    voiceBtn.innerText = "🔴 ESCUCHANDO...";
+                };
+                rec.onend = stopRec;
+                rec.onerror = (e) => {
+                    console.error("Error reconocimiento:", e.error);
+                    stopRec();
+                };
+                rec.onresult = (e) => {
+                    const result = e.results[0][0].transcript;
+                    document.getElementById('itemInput').value = result;
+                    addItem();
+                };
+                rec.onspeechend = () => rec.stop();
+                rec.start();
+            } catch (err) {
+                console.error("Error al iniciar voz:", err);
+                voiceBtn.classList.remove('listening');
+                voiceBtn.innerText = "🎤 DICTAR";
+            }
         };
 
         // AÑADIR ITEM CON TECLA ENTER
