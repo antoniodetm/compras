@@ -172,7 +172,17 @@
         // ESCUCHAR CAMBIOS EN TIEMPO REAL
         onValue(listaRef, (snapshot) => {
             const data = snapshot.val();
-            sections = data || [];
+            let rawData = data || [];
+            if (rawData && typeof rawData === 'object' && !Array.isArray(rawData)) {
+                rawData = Object.values(rawData);
+            }
+
+            sections = rawData.map(sec => {
+                if (sec.items && typeof sec.items === 'object' && !Array.isArray(sec.items)) {
+                    sec.items = Object.values(sec.items);
+                }
+                return sec;
+            });
             render();
         });
 
@@ -181,8 +191,8 @@
             set(listaRef, sections);
         }
 
-        // TUS FUNCIONES ORIGINALES (Adaptadas mínimamente)
-        window.addItem = function () {
+        // TUS FUNCIONES ORIGINALES
+        function addItem() {
             let val = document.getElementById('itemInput').value.trim().toLowerCase();
             if (!val) return;
 
@@ -212,10 +222,11 @@
             section.items.push({ name: productName, checked: false });
             document.getElementById('itemInput').value = '';
             save();
-        };
+        }
 
-        window.render = function () {
+        function render() {
             const container = document.getElementById('listContainer');
+            if (!container) return;
             container.innerHTML = '';
             sections.forEach((sec, sIdx) => {
                 if (!sec.items || sec.items.length === 0) return;
@@ -236,35 +247,62 @@
             });
         }
 
-        window.toggle = (sIdx, iIdx) => { sections[sIdx].items[iIdx].checked = !sections[sIdx].items[iIdx].checked; save(); };
-        window.remove = (sIdx, iIdx) => {
-            sections[sIdx].items.splice(iIdx, 1);
-            if (sections[sIdx].items.length === 0) sections.splice(sIdx, 1);
-            save();
-        };
-        window.clearChecked = () => {
-            sections.forEach(sec => sec.items = sec.items.filter(i => !i.checked));
-            sections = sections.filter(sec => sec.items.length > 0);
-            save();
-        };
+        function toggle(sIdx, iIdx) {
+            if (sections[sIdx] && sections[sIdx].items[iIdx]) {
+                sections[sIdx].items[iIdx].checked = !sections[sIdx].items[iIdx].checked;
+                save();
+            }
+        }
 
-        window.shareWhatsApp = () => {
+        function remove(sIdx, iIdx) {
+            if (sections[sIdx] && sections[sIdx].items) {
+                sections[sIdx].items.splice(iIdx, 1);
+                if (sections[sIdx].items.length === 0) sections.splice(sIdx, 1);
+                save();
+            }
+        }
+
+        function clearChecked() {
+            sections.forEach(sec => {
+                if (sec.items) {
+                    sec.items = sec.items.filter(i => !i.checked);
+                }
+            });
+            sections = sections.filter(sec => sec.items && sec.items.length > 0);
+            save();
+        }
+
+        function shareWhatsApp() {
             let text = "*LISTA COMPRA* 🛒\n\n";
             sections.forEach(sec => {
                 text += `*${sec.title}*\n`;
-                sec.items.forEach(i => text += `${i.checked ? '✅' : '☐'} ${i.name}\n`);
+                if (sec.items) {
+                    sec.items.forEach(i => text += `${i.checked ? '✅' : '☐'} ${i.name}\n`);
+                }
                 text += "\n";
             });
             window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text));
-        };
+        }
+
+        // Asignar al objeto window para que sean accesibles desde el HTML
+        window.addItem = addItem;
+        window.toggle = toggle;
+        window.remove = remove;
+        window.clearChecked = clearChecked;
+        window.shareWhatsApp = shareWhatsApp;
 
         // RECONOCIMIENTO DE VOZ
-        document.getElementById('voiceBtn').onclick = () => {
+        const voiceBtn = document.getElementById('voiceBtn');
+        voiceBtn.onclick = () => {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                alert("Tu navegador no soporta reconocimiento de voz.");
+                return;
+            }
             const rec = new SpeechRecognition();
             rec.lang = 'es-ES';
-            rec.continuous = false; // Solo capturar una frase
-            rec.interimResults = false; // Solo el resultado final
+            rec.continuous = false;
+            rec.interimResults = false;
 
             rec.onstart = () => { voiceBtn.classList.add('listening'); voiceBtn.innerText = "🔴 ESCUCHANDO..."; };
             rec.onend = () => { voiceBtn.classList.remove('listening'); voiceBtn.innerText = "🎤 DICTAR"; };
@@ -272,7 +310,6 @@
                 document.getElementById('itemInput').value = e.results[0][0].transcript;
                 addItem();
             };
-            // Detener la escucha en cuanto se detecta el final del habla
             rec.onspeechend = () => rec.stop();
             rec.start();
         };
