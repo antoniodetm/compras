@@ -144,7 +144,7 @@
         </div>
         <div style="text-align: center; margin-top: 20px; font-size: 0.8rem; color: #7f8c8d; font-style: italic;">
             Producto EN establecimiento PARA persona
-            <div style="font-size: 0.6rem; margin-top: 5px; opacity: 0.6;">v5.0.7 (20261208-1821)</div>
+            <div style="font-size: 0.6rem; margin-top: 5px; opacity: 0.6;">v5.0.8 (20261208-1825)</div>
         </div>
         <div id="debugLog"
             style="margin-top: 10px; font-size: 0.7rem; color: #555; max-height: 100px; overflow: auto; text-align: left; background: #eee; padding: 5px; border-radius: 4px; font-family: monospace;">
@@ -360,6 +360,7 @@
         let recognition = null;
         let voiceTimeout = null;
         let isProcessing = false;
+        let isStopping = false;
         const voiceBtn = document.getElementById('voiceBtn');
 
         function stopRec() {
@@ -370,10 +371,15 @@
             voiceBtn.classList.remove('listening');
             voiceBtn.innerText = "🎤 DICTAR";
             isProcessing = false;
+            isStopping = false;
         }
 
         function startVoice() {
-            if (isProcessing) return;
+            if (isProcessing || isStopping) {
+                logDebug("Esperando a que termine la sesión anterior...");
+                return;
+            }
+
             isProcessing = true;
 
             try {
@@ -394,13 +400,13 @@
                 recognition.interimResults = false;
 
                 recognition.onstart = () => {
-                    logDebug("Escuchando...");
+                    logDebug("Microfono activo - Escuchando...");
                     voiceBtn.classList.add('listening');
                     voiceBtn.innerText = "🔴 ESCUCHANDO...";
                 };
 
                 recognition.onend = () => {
-                    logDebug("Sesión terminada.");
+                    logDebug("Sesión terminada en el navegador.");
                     stopRec();
                 };
 
@@ -408,22 +414,25 @@
                     if (e.error !== 'aborted') {
                         logError("Error voz: " + e.error);
                     } else {
-                        logDebug("Reconocimiento cancelado.");
+                        logDebug("Sesión abortada.");
                     }
                     stopRec();
                 };
 
                 recognition.onresult = (e) => {
                     const result = e.results[0][0].transcript;
-                    logDebug("Resultado: " + result);
+                    logDebug("Voz detectada: " + result);
                     if (result) {
                         document.getElementById('itemInput').value = result;
                         addItem();
                     }
-                    stopRec();
+                    isStopping = true;
+                    try { recognition.stop(); } catch (e) { }
                 };
 
                 recognition.onspeechend = () => {
+                    logDebug("Silencio detectado, finalizando...");
+                    isStopping = true;
                     try { recognition.stop(); } catch (e) { }
                 };
 
@@ -432,13 +441,15 @@
                 if (voiceTimeout) clearTimeout(voiceTimeout);
                 voiceTimeout = setTimeout(() => {
                     if (isProcessing) {
+                        logDebug("Tiempo de espera agotado.");
+                        isStopping = true;
                         try { recognition.abort(); } catch (e) { }
                         stopRec();
                     }
                 }, 8000);
 
             } catch (err) {
-                logError("Error startVoice: " + err.message);
+                logError("Error crítico startVoice: " + err.message);
                 stopRec();
             }
         }
