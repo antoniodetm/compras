@@ -91,16 +91,9 @@
         }
 
         .del {
-            color: #b0b0b0;
+            color: #eee;
             font-size: 1.1rem;
-            padding: 0 4px 0 6px;
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .del:hover,
-        .del:active {
-            color: #e74c3c;
+            padding-left: 5px;
         }
 
         .footer-buttons {
@@ -116,7 +109,6 @@
             font-size: 0.75rem;
             text-decoration: underline;
             padding: 5px;
-            cursor: pointer;
         }
 
         .share {
@@ -152,7 +144,7 @@
         </div>
         <div style="text-align: center; margin-top: 20px; font-size: 0.8rem; color: #7f8c8d; font-style: italic;">
             Producto EN establecimiento PARA persona
-            <div style="font-size: 0.6rem; margin-top: 5px; opacity: 0.6;">v5.0.13</div>
+            <div style="font-size: 0.6rem; margin-top: 5px; opacity: 0.6;">v5.0.12 (20261208-2013)</div>
         </div>
         <div id="debugLog"
             style="margin-top: 10px; font-size: 0.7rem; color: #555; max-height: 100px; overflow: auto; text-align: left; background: #eee; padding: 5px; border-radius: 4px; font-family: monospace;">
@@ -180,7 +172,6 @@
         const listaRef = ref(db, 'compraV5');
 
         let sections = [];
-        let hasLoaded = false;
 
         function logDebug(msg) {
             const div = document.getElementById('debugLog');
@@ -196,43 +187,6 @@
 
         function logError(msg) {
             logDebug("❌ " + msg);
-        }
-
-        function parseEntry(rawText) {
-            let val = rawText.trim().toLowerCase();
-            let storeName = "GENERAL";
-            let person = "";
-            let productName = val;
-
-            if (val.includes(" para ")) {
-                const paraIdx = val.lastIndexOf(" para ");
-                person = val.slice(paraIdx + 6).trim();
-                productName = val.slice(0, paraIdx).trim();
-            }
-
-            // Prioriza " en " (última aparición) para respetar nombres como "aceite de oliva"
-            const enIdx = productName.lastIndexOf(" en ");
-            if (enIdx !== -1) {
-                storeName = productName.slice(enIdx + 4).trim();
-                productName = productName.slice(0, enIdx).trim();
-            } else {
-                const deIdx = productName.lastIndexOf(" de ");
-                if (deIdx !== -1) {
-                    storeName = productName.slice(deIdx + 4).trim();
-                    productName = productName.slice(0, deIdx).trim();
-                }
-            }
-
-            if (!storeName) storeName = "GENERAL";
-            if (!productName) productName = rawText.trim();
-
-            const finalTitle = person
-                ? `${storeName.toUpperCase()} (${person.toUpperCase()})`
-                : storeName.toUpperCase();
-
-            productName = productName.charAt(0).toUpperCase() + productName.slice(1);
-
-            return { finalTitle, productName };
         }
 
         // ESCUCHAR CAMBIOS EN TIEMPO REAL
@@ -259,8 +213,6 @@
                         }))
                     };
                 });
-
-                hasLoaded = true;
                 render();
             } catch (err) {
                 logError("Error onValue: " + err.message);
@@ -269,10 +221,6 @@
 
         // GUARDAR EN FIREBASE
         async function save() {
-            if (!hasLoaded) {
-                logError("Espera a que cargue la lista antes de guardar.");
-                return;
-            }
             try {
                 await set(listaRef, sections);
             } catch (err) {
@@ -280,14 +228,29 @@
             }
         }
 
-        // AÑADIR PRODUCTO
+        // TUS FUNCIONES ORIGINALES
         async function addItem() {
             try {
                 const input = document.getElementById('itemInput');
-                const val = input.value.trim();
+                let val = input.value.trim().toLowerCase();
                 if (!val) return;
 
-                const { finalTitle, productName } = parseEntry(val);
+                let storeName = "GENERAL", person = "", productName = val;
+
+                if (val.includes(" para ")) {
+                    let parts = val.split(" para ");
+                    person = parts[1].trim();
+                    productName = parts[0].trim();
+                }
+
+                const storeMatch = productName.match(/(?: de | en )(.+)/);
+                if (storeMatch) {
+                    storeName = storeMatch[1].trim().toUpperCase();
+                    productName = productName.split(storeMatch[0])[0].trim();
+                }
+
+                let finalTitle = person ? `${storeName} (${person.toUpperCase()})` : storeName.toUpperCase();
+                productName = productName.charAt(0).toUpperCase() + productName.slice(1);
 
                 if (!Array.isArray(sections)) sections = [];
 
